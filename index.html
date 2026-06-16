@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台股選股研究工作台</title>
+    <style>
+        :root {
+            --bg: #f3f6fa;
+            --panel: #ffffff;
+            --text: #172033;
+            --muted: #667085;
+            --line: #d9e0ea;
+            --primary: #2158d0;
+            --primary-dark: #183f93;
+            --good: #12805c;
+            --warn: #a15c00;
+            --bad: #be2f2f;
+            --soft-blue: #e9f0ff;
+            --soft-green: #e8f7f0;
+            --soft-red: #fdecec;
+            --shadow: 0 8px 22px rgba(22, 34, 51, 0.07);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+        }
+
+        .app {
+            width: min(1120px, calc(100% - 24px));
+            margin: 0 auto;
+            padding: 22px 0 36px;
+        }
+
+        header {
+            margin-bottom: 14px;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: clamp(24px, 4vw, 30px);
+            line-height: 1.12;
+            letter-spacing: 0;
+        }
+
+        .subtitle {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        .toolbar {
+            display: grid;
+            grid-template-columns: minmax(260px, 1fr) minmax(240px, 300px);
+            gap: 12px;
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+            box-shadow: var(--shadow);
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 650;
+        }
+
+        input {
+            width: 100%;
+            height: 40px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 0 12px;
+            font-size: 15px;
+            color: var(--text);
+            background: #fff;
+        }
+
+        input:focus {
+            outline: 2px solid rgba(33, 88, 208, 0.22);
+            border-color: var(--primary);
+        }
+
+        .segmented {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            height: 40px;
+            padding: 4px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #f6f8fb;
+        }
+
+        .segmented button,
+        .actions button,
+        .small-button {
+            border: 0;
+            border-radius: 5px;
+            cursor: pointer;
+            font: inherit;
+            font-weight: 700;
+            transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+        }
+
+        .segmented button {
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .segmented button.active {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .actions button {
+            min-height: 42px;
+            padding: 0 12px;
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .actions button.tertiary {
+            background: #0f766e;
+        }
+
+        .actions button:hover,
+        .small-button:hover {
+            transform: translateY(-1px);
+        }
+
+        .layout {
+            display: block;
+        }
+
+        .panel {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-head h2 {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        .panel-body {
+            padding: 14px;
+        }
+
+        .empty {
+            padding: 24px 12px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--muted);
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 3px solid #d8e2f3;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error {
+            border: 1px solid #f2b8b5;
+            border-radius: 6px;
+            background: var(--soft-red);
+            color: var(--bad);
+            padding: 12px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .metric {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 10px;
+            background: #fbfcfe;
+        }
+
+        .metric span {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .metric strong {
+            font-size: 17px;
+            line-height: 1.25;
+        }
+
+        .signal {
+            display: inline-flex;
+            align-items: center;
+            min-height: 30px;
+            padding: 5px 9px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .signal.good {
+            color: var(--good);
+            background: var(--soft-green);
+        }
+
+        .signal.warn {
+            color: var(--warn);
+            background: #fff4df;
+        }
+
+        .signal.bad {
+            color: var(--bad);
+            background: var(--soft-red);
+        }
+
+        .reason-list {
+            display: grid;
+            gap: 7px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .reason-list li {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 9px 10px;
+            background: #fbfcfe;
+            line-height: 1.5;
+        }
+
+        .ai-box {
+            margin-top: 12px;
+            border-left: 4px solid var(--primary);
+            border-radius: 6px;
+            background: var(--soft-blue);
+            padding: 10px 12px;
+            white-space: pre-line;
+            line-height: 1.65;
+        }
+
+        .chart-card,
+        .status-grid,
+        .score-grid {
+            margin-bottom: 14px;
+        }
+
+        .chart-card {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 10px;
+            background: #fbfcfe;
+        }
+
+        .chart-card svg {
+            display: block;
+            width: 100%;
+            height: 160px;
+        }
+
+        .section-title {
+            margin: 16px 0 9px;
+            font-size: 15px;
+        }
+
+        .status-grid,
+        .score-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .status-chip,
+        .score-chip {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 9px 10px;
+            background: #fbfcfe;
+        }
+
+        .status-chip strong,
+        .score-chip strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 13px;
+        }
+
+        .status-chip span,
+        .score-chip span {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .status-chip.available strong {
+            color: var(--good);
+        }
+
+        .status-chip.missing strong {
+            color: var(--warn);
+        }
+
+        .top-list {
+            display: grid;
+            gap: 9px;
+        }
+
+        .top-card {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 11px;
+            background: #fbfcfe;
+        }
+
+        .top-card-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 7px;
+            font-weight: 800;
+        }
+
+        .top-rank {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            margin-right: 7px;
+            border-radius: 50%;
+            background: var(--soft-blue);
+            color: var(--primary-dark);
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .meta-line {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.55;
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .small-button {
+            min-height: 32px;
+            padding: 0 10px;
+            background: var(--soft-blue);
+            color: var(--primary-dark);
+        }
+
+        @media (max-width: 860px) {
+            .toolbar {
+                grid-template-columns: 1fr;
+                padding: 12px;
+            }
+
+            header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .metric-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .status-grid,
+            .score-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .app {
+                width: min(100% - 20px, 1120px);
+                padding-top: 16px;
+            }
+
+            .panel-body {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <header>
+            <div>
+                <h1>台股選股研究工作台</h1>
+                <p class="subtitle">FinMind 資料、規則評分、每日 Top 10 與 Gemini 摘要。內容僅供研究參考。</p>
+            </div>
+        </header>
+
+        <section class="toolbar">
+            <div>
+                <label for="stockInput">股票名稱或代碼</label>
+                <input id="stockInput" type="text" autocomplete="off" placeholder="例如 2330 或 台積電">
+            </div>
+            <div>
+                <label>分析週期</label>
+                <div class="segmented" id="modeGroup">
+                    <button type="button" data-mode="short" class="active">短線</button>
+                    <button type="button" data-mode="swing">波段</button>
+                    <button type="button" data-mode="long">長線</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="actions">
+            <button type="button" id="analyzeButton">個股分析</button>
+            <button type="button" class="tertiary" id="top10Button">每日 Top 10</button>
+        </section>
+
+        <section class="layout">
+            <div class="panel">
+                <div class="panel-head">
+                    <h2 id="mainTitle">分析結果</h2>
+                    <span class="muted" id="modeText">短線</span>
+                </div>
+                <div class="panel-body" id="results">
+                    <div class="empty">輸入股票後開始查詢，或直接產生每日 Top 10。</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const state = {
+            mode: "short",
+            loading: false
+        };
+
+        const modeLabels = {
+            short: "短線",
+            swing: "波段",
+            long: "長線"
+        };
+
+        const stockInput = document.getElementById("stockInput");
+        const results = document.getElementById("results");
+        const mainTitle = document.getElementById("mainTitle");
+        const modeText = document.getElementById("modeText");
+        const analyzeButton = document.getElementById("analyzeButton");
+        const top10Button = document.getElementById("top10Button");
+
+        document.getElementById("modeGroup").addEventListener("click", (event) => {
+            const button = event.target.closest("button[data-mode]");
+            if (!button) return;
+            state.mode = button.dataset.mode;
+            document.querySelectorAll("#modeGroup button").forEach((item) => item.classList.toggle("active", item === button));
+            modeText.textContent = modeLabels[state.mode];
+        });
+
+        stockInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                runAnalyze();
+            }
+        });
+
+        analyzeButton.addEventListener("click", runAnalyze);
+        top10Button.addEventListener("click", runTop10);
+
+        async function runAnalyze() {
+            const query = normalizedQuery();
+            if (!query) {
+                showError("請輸入股票名稱或代碼。");
+                return;
+            }
+            await withLoading("正在取得個股分析...", async () => {
+                const data = await getJSON(`/api/analyze?id=${encodeURIComponent(query)}&mode=${state.mode}`);
+                renderAnalysis(data);
+            });
+        }
+
+        async function runTop10() {
+            await withLoading("正在計算每日 Top 10，這可能需要一點時間...", async () => {
+                const data = await getJSON(`/api/top10?mode=${state.mode}&limit=10&candidate_limit=20`);
+                renderTop10(data);
+            });
+        }
+
+        async function withLoading(message, operation) {
+            if (state.loading) return;
+            state.loading = true;
+            setButtonsDisabled(true);
+            results.innerHTML = `<div class="loading"><div class="spinner"></div><span>${escapeHTML(message)}</span></div>`;
+            try {
+                await operation();
+            } catch (error) {
+                showError(error.message || "查詢失敗。");
+            } finally {
+                state.loading = false;
+                setButtonsDisabled(false);
+            }
+        }
+
+        async function getJSON(path) {
+            const response = await fetch(path, { headers: { Accept: "application/json" } });
+            const text = await response.text();
+            let payload = {};
+            if (text) {
+                try {
+                    payload = JSON.parse(text);
+                } catch {
+                    throw new Error(`API 回傳格式錯誤（HTTP ${response.status}）。`);
+                }
+            }
+            if (!response.ok) {
+                throw new Error(payload.detail || payload.message || payload.error || `API 錯誤（HTTP ${response.status}）。`);
+            }
+            return payload;
+        }
+
+        function renderAnalysis(data) {
+            const result = data.result;
+            mainTitle.textContent = `${data.stock_name} (${data.stock_id})`;
+            modeText.textContent = modeLabels[data.mode] || data.mode;
+            const signalClass = signalClassForScore(result.score);
+            results.innerHTML = `
+                <div class="metric-grid">
+                    ${metric("收盤價", `NT$${formatNumber(result.price)}`)}
+                    ${metric("研究分數", `${result.score}/100`)}
+                    ${metric("參考訊號", `<span class="signal ${signalClass}">${escapeHTML(result.suggestion)}</span>`)}
+                    ${metric("資料筆數", `${result.data_points}`)}
+                    ${metric("觀察支撐區", `NT$${formatNumber(result.buy_zone)}`)}
+                    ${metric("觀察壓力區", `NT$${formatNumber(result.sell_zone)}`)}
+                    ${metric("最高", `NT$${formatNumber(result.high)}`)}
+                    ${metric("最低", `NT$${formatNumber(result.low)}`)}
+                </div>
+                <h3 class="section-title">資料狀態</h3>
+                ${renderDataStatus(result.data_status)}
+                <h3 class="section-title">分數拆解</h3>
+                ${renderScoreBreakdown(result.score_breakdown)}
+                <h3 class="section-title">價格走勢</h3>
+                ${renderSparkline(result.price_history)}
+                <h3 class="section-title">規則分析理由</h3>
+                <ul class="reason-list">
+                    ${result.reasons.map((reason) => `<li>${escapeHTML(reason)}</li>`).join("")}
+                </ul>
+                <h3 class="section-title">Gemini 摘要</h3>
+                <div class="ai-box">${escapeHTML(result.ai_summary)}</div>
+            `;
+        }
+
+        function renderTop10(data) {
+            mainTitle.textContent = "每日 Top 10";
+            modeText.textContent = `${modeLabels[data.mode] || data.mode} · ${data.start} 至 ${data.end}`;
+            if (!data.stocks.length) {
+                results.innerHTML = `<div class="empty">目前沒有可顯示的候選股。</div>`;
+                return;
+            }
+            results.innerHTML = `
+                <div class="ai-box">候選來源：${escapeHTML(candidateSourceLabel(data.candidate_source))}。排名依研究分數、外資偏多狀態與成交金額排序。</div>
+                <div class="top-list">
+                    ${data.stocks.map(renderTopCard).join("")}
+                </div>
+            `;
+        }
+
+        function renderTopCard(stock, index) {
+            const signalClass = signalClassForScore(stock.score);
+            const reasons = stock.reasons.slice(0, 3).map((reason) => `<li>${escapeHTML(reason)}</li>`).join("");
+            return `
+                <article class="top-card">
+                    <div class="top-card-head">
+                        <span><span class="top-rank">${index + 1}</span>${escapeHTML(stock.stock_name)} (${escapeHTML(stock.stock_id)})</span>
+                        <span class="signal ${signalClass}">${stock.score}/100</span>
+                    </div>
+                    <div class="meta-line">收盤 NT$${formatNumber(stock.price)} · ${escapeHTML(stock.suggestion)} · 量能 ${formatNumber(stock.volume_ratio)}x · 日內 ${formatNumber(stock.intraday_change)}%</div>
+                    <div class="score-grid" style="margin-top: 10px;">
+                        ${scoreChip("技術", stock.score_breakdown?.technical ?? 0)}
+                        ${scoreChip("籌碼", stock.score_breakdown?.chip ?? 0)}
+                        ${scoreChip("營收", stock.score_breakdown?.basic ?? 0)}
+                    </div>
+                    <div class="meta-line" style="margin-top: 8px;">成交金額 ${formatCompact(stock.trading_money)} · 資金熱度 ${formatCompact(stock.capital_score)} · ${escapeHTML(stock.foreign_message || "外資資料不足")}</div>
+                    <ul class="reason-list" style="margin-top: 10px;">${reasons}</ul>
+                    <button type="button" class="small-button" style="margin-top: 10px;" onclick="selectAndAnalyze('${escapeAttribute(stock.stock_id)}')">分析這檔</button>
+                </article>
+            `;
+        }
+
+        function renderDataStatus(status) {
+            const items = [
+                ["股價", status?.price],
+                ["法人", status?.institutional],
+                ["營收", status?.revenue]
+            ];
+            return `<div class="status-grid">${items.map(([label, item]) => {
+                const available = Boolean(item?.available);
+                const className = available ? "available" : "missing";
+                const text = available ? `已取得 ${item.count || 0} 筆` : "未取得或權限受限";
+                return `<div class="status-chip ${className}"><strong>${escapeHTML(label)}</strong><span>${escapeHTML(text)}</span></div>`;
+            }).join("")}</div>`;
+        }
+
+        function renderScoreBreakdown(breakdown) {
+            return `<div class="score-grid">
+                ${scoreChip("技術面", breakdown?.technical ?? 0)}
+                ${scoreChip("籌碼面", breakdown?.chip ?? 0)}
+                ${scoreChip("基本面", breakdown?.basic ?? 0)}
+            </div>`;
+        }
+
+        function scoreChip(label, value) {
+            return `<div class="score-chip"><strong>${escapeHTML(label)}</strong><span>${formatNumber(value)} 分</span></div>`;
+        }
+
+        function renderSparkline(history) {
+            if (!Array.isArray(history) || history.length < 2) {
+                return `<div class="chart-card muted">價格資料不足，無法產生走勢圖。</div>`;
+            }
+            const points = history.map((item) => Number(item.close || 0)).filter((value) => value > 0);
+            if (points.length < 2) {
+                return `<div class="chart-card muted">價格資料不足，無法產生走勢圖。</div>`;
+            }
+            const width = 720;
+            const height = 180;
+            const pad = 18;
+            const min = Math.min(...points);
+            const max = Math.max(...points);
+            const range = max - min || 1;
+            const path = points.map((value, index) => {
+                const x = pad + (index / (points.length - 1)) * (width - pad * 2);
+                const y = height - pad - ((value - min) / range) * (height - pad * 2);
+                return `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
+            }).join(" ");
+            const areaPath = `${path} L ${width - pad} ${height - pad} L ${pad} ${height - pad} Z`;
+            return `
+                <div class="chart-card">
+                    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="價格走勢圖">
+                        <path d="${areaPath}" fill="rgba(33, 88, 208, 0.10)"></path>
+                        <path d="${path}" fill="none" stroke="#2158d0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+                        <line x1="${pad}" y1="${height - pad}" x2="${width - pad}" y2="${height - pad}" stroke="#d9e0ea"></line>
+                        <text x="${pad}" y="16" fill="#667085" font-size="12">高 NT$${formatNumber(max)}</text>
+                        <text x="${pad}" y="${height - 4}" fill="#667085" font-size="12">低 NT$${formatNumber(min)}</text>
+                    </svg>
+                </div>
+            `;
+        }
+
+        function selectAndAnalyze(stockID) {
+            stockInput.value = stockID;
+            runAnalyze();
+        }
+
+        function metric(label, value) {
+            return `<div class="metric"><span>${escapeHTML(label)}</span><strong>${value}</strong></div>`;
+        }
+
+        function showError(message) {
+            mainTitle.textContent = "分析結果";
+            results.innerHTML = `<div class="error">${escapeHTML(message)}</div>`;
+        }
+
+        function normalizedQuery() {
+            return stockInput.value.trim();
+        }
+
+        function setButtonsDisabled(disabled) {
+            [analyzeButton, top10Button].forEach((button) => {
+                button.disabled = disabled;
+                button.style.opacity = disabled ? "0.65" : "1";
+            });
+        }
+
+        function signalClassForScore(score) {
+            if (score >= 75) return "good";
+            if (score >= 50) return "warn";
+            return "bad";
+        }
+
+        function formatNumber(value) {
+            return Number(value || 0).toLocaleString("zh-TW", {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatInteger(value) {
+            return Number(value || 0).toLocaleString("zh-TW", {
+                maximumFractionDigits: 0
+            });
+        }
+
+        function formatCompact(value) {
+            const number = Number(value || 0);
+            if (number >= 100000000) return `${formatNumber(number / 100000000)} 億`;
+            if (number >= 10000) return `${formatNumber(number / 10000)} 萬`;
+            return formatNumber(number);
+        }
+
+        function candidateSourceLabel(source) {
+            if (source === "大型高流動股備援") return "FinMind free level 未開放全市場資料，本次使用大型高流動股備援名單";
+            if (source === "全市場資金候選") return "FinMind 全市場近期股價資料";
+            return source || "未知";
+        }
+
+        function escapeHTML(value) {
+            return String(value ?? "")
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
+        }
+
+        function escapeAttribute(value) {
+            return escapeHTML(value).replaceAll("`", "&#096;");
+        }
+    </script>
+</body>
+</html>
