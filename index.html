@@ -564,12 +564,18 @@
 
         function renderAnalysis(data) {
             const result = data.result;
+            const forecast = result.forecast;
             mainTitle.textContent = `${data.stock_name} (${data.stock_id})`;
-            modeText.textContent = modeLabels[data.mode] || data.mode;
+            modeText.textContent = `${modeLabels[data.mode] || data.mode}預測 · ${forecast.start} 至 ${forecast.end}`;
             const signalClass = signalClassForScore(result.score);
             results.innerHTML = `
                 <div class="metric-grid">
                     ${metric("收盤價", `NT$${formatNumber(result.price)}`)}
+                    ${metric("預估價格", `NT$${formatNumber(forecast.estimated_price)}`)}
+                    ${metric("預估漲跌", `${formatSignedPercent(forecast.change_pct)}`)}
+                    ${metric("預測方向", escapeHTML(forecast.direction))}
+                    ${metric("模型可信度", `${formatNumber(forecast.model_confidence)}%`)}
+                    ${metric("資料涵蓋", `${formatNumber(result.data_coverage)}%`)}
                     ${metric("研究分數", `${result.score}/100`)}
                     ${metric("參考訊號", `<span class="signal ${signalClass}">${escapeHTML(result.suggestion)}</span>`)}
                     ${metric("資料筆數", `${result.data_points}`)}
@@ -578,6 +584,18 @@
                     ${metric("最高", `NT$${formatNumber(result.high)}`)}
                     ${metric("最低", `NT$${formatNumber(result.low)}`)}
                 </div>
+                <h3 class="section-title">未來預測</h3>
+                <div class="ai-box">
+                    預測期間：${escapeHTML(forecast.start)} 至 ${escapeHTML(forecast.end)}（今天為第 1 天）<br>
+                    預估區間：NT$${formatNumber(forecast.range_low)}～NT$${formatNumber(forecast.range_high)} ·
+                    ${formatNumber(forecast.scenario_level)}% 情境範圍<br>
+                    依據資料截至 ${escapeHTML(forecast.basis_end)} · ${escapeHTML(result.price_source)} ·
+                    價格資料充足度 ${formatNumber(forecast.data_sufficiency)}%<br>
+                    ${renderBacktestSummary(forecast.backtest)}<br>
+                    方法：${escapeHTML(forecast.method)}。可信度反映資料量、訊號一致性與歷史走勢測試，不代表獲利機率。
+                </div>
+                <h3 class="section-title">真實預測追蹤</h3>
+                ${renderLivePerformance(result.live_performance, result.prediction_record)}
                 <h3 class="section-title">資料狀態</h3>
                 ${renderDataStatus(result.data_status)}
                 <h3 class="section-title">分數拆解</h3>
@@ -595,13 +613,13 @@
 
         function renderTop10(data) {
             mainTitle.textContent = "每日 Top 10";
-            modeText.textContent = `${modeLabels[data.mode] || data.mode} · ${data.start} 至 ${data.end}`;
+            modeText.textContent = `${modeLabels[data.mode] || data.mode}預測 · ${data.forecast_start} 至 ${data.forecast_end}`;
             if (!data.stocks.length) {
                 results.innerHTML = `<div class="empty">目前沒有可顯示的候選股。</div>`;
                 return;
             }
             results.innerHTML = `
-                <div class="ai-box">候選來源：${escapeHTML(candidateSourceLabel(data.candidate_source))}。排名依研究分數、外資偏多狀態與成交金額排序。</div>
+                <div class="ai-box">候選來源：${escapeHTML(candidateSourceLabel(data.candidate_source))}。排名綜合研究分數、預期報酬風險比、模型可信度、資料涵蓋與流動性。</div>
                 <div class="top-list">
                     ${data.stocks.map(renderTopCard).join("")}
                 </div>
@@ -610,6 +628,7 @@
 
         function renderTopCard(stock, index) {
             const signalClass = signalClassForScore(stock.score);
+            const forecast = stock.forecast;
             const reasons = stock.reasons.slice(0, 3).map((reason) => `<li>${escapeHTML(reason)}</li>`).join("");
             return `
                 <article class="top-card">
@@ -618,6 +637,8 @@
                         <span class="signal ${signalClass}">${stock.score}/100</span>
                     </div>
                     <div class="meta-line">收盤 NT$${formatNumber(stock.price)} · ${escapeHTML(stock.suggestion)} · 量能 ${formatNumber(stock.volume_ratio)}x · 日內 ${formatNumber(stock.intraday_change)}%</div>
+                    <div class="meta-line" style="margin-top: 8px;">${escapeHTML(forecast.start)} 起預測 · ${escapeHTML(forecast.direction)} ${formatSignedPercent(forecast.change_pct)} · 預估 NT$${formatNumber(forecast.estimated_price)}（${formatNumber(forecast.range_low)}～${formatNumber(forecast.range_high)}）</div>
+                    <div class="meta-line" style="margin-top: 6px;">模型可信度 ${formatNumber(forecast.model_confidence)}% · 資料涵蓋 ${formatNumber(stock.data_coverage)}% · 風險調整排名 ${formatNumber(stock.ranking_score)}</div>
                     <div class="score-grid" style="margin-top: 10px;">
                         ${scoreChip("技術", stock.score_breakdown?.technical ?? 0)}
                         ${scoreChip("籌碼", stock.score_breakdown?.chip ?? 0)}
@@ -653,7 +674,38 @@
         }
 
         function scoreChip(label, value) {
-            return `<div class="score-chip"><strong>${escapeHTML(label)}</strong><span>${formatNumber(value)} 分</span></div>`;
+            const display = value === null || value === undefined ? "資料不足" : `${formatNumber(value)} 分`;
+            return `<div class="score-chip"><strong>${escapeHTML(label)}</strong><span>${display}</span></div>`;
+        }
+
+        function renderBacktestSummary(backtest) {
+            if (!backtest || !backtest.samples) {
+                return "歷史走勢測試：歷史資料不足，暫不提供命中率";
+            }
+            return `歷史走勢測試：${formatNumber(backtest.samples)} 組 · 方向命中 ${formatNumber(backtest.direction_hit_rate)}% · 平均報酬誤差 ${formatNumber(backtest.mean_error_pct)}%`;
+        }
+
+        function renderLivePerformance(performance, record) {
+            const model = escapeHTML(record?.model_version || "未知");
+            const recordLine = record
+                ? `本次預測已${record.status === "saved" ? "保存" : "存在"}：${escapeHTML(record.forecast_date)} → ${escapeHTML(record.target_date)} · 模型 ${model}`
+                : "本次預測尚未保存";
+            if (!performance?.evaluated) {
+                return `<div class="ai-box">
+                    ${recordLine}<br>
+                    累計 ${formatNumber(performance?.total || 0)} 筆，${formatNumber(performance?.pending || 0)} 筆等待到期驗證。尚無到期樣本，因此不顯示虛假的真實命中率。
+                </div>`;
+            }
+            const sampleNote = performance.status === "collecting"
+                ? `樣本未滿 ${formatNumber(performance.minimum_reliable_samples)} 筆，數值僅供早期觀察。`
+                : "樣本已達最低觀察門檻。";
+            return `<div class="ai-box">
+                ${recordLine}<br>
+                已驗證 ${formatNumber(performance.evaluated)} 筆 · 等待 ${formatNumber(performance.pending)} 筆 ·
+                真實方向命中 ${formatNumber(performance.direction_hit_rate)}% · 平均價格誤差 ${formatNumber(performance.mean_error_pct)}% ·
+                情境區間涵蓋 ${formatNumber(performance.interval_coverage_rate)}%<br>
+                ${sampleNote}
+            </div>`;
         }
 
         function renderSparkline(history) {
@@ -725,6 +777,13 @@
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 2
             });
+        }
+
+        function formatSignedPercent(value) {
+            const numeric = Number(value);
+            if (!Number.isFinite(numeric)) return "—";
+            const sign = numeric > 0 ? "+" : "";
+            return `${sign}${formatNumber(numeric)}%`;
         }
 
         function formatInteger(value) {
